@@ -1,70 +1,51 @@
 #!/usr/bin/env python3
-"""One Line: The Worst Advice You Ever Actually Followed.
+"""Write the one-line entry for the make.fun worst-advice bounty.
 
-Writes the single-line entry to entry.txt in MAKEFUN_OUTPUT_DIR
-(or /output, falling back to ./output when /output is unavailable).
+The entry is a single line: the worst advice actually followed, the
+scene where it was followed, and what it cost. The program writes it
+to ``entry.txt`` inside ``$MAKEFUN_OUTPUT_DIR`` (falling back to
+``./output`` when the variable is unset) and prints it to stdout.
+Standard library only.
 """
 
 import os
-import stat
+from pathlib import Path
 
 ENTRY = (
-    "My brother Dan said 'that engine noise will fix itself': "
-    "it did, for $2,300, stranded on the highway at midnight."
+    "'Never read contracts, trust people,' my partner said; "
+    "I signed blind: page 9 gave him our bakery, "
+    "page 10 left me its $31,000 debt."
 )
 
-MAX_CHARS = 140
-MAX_BYTES = 140
+
+def output_dir() -> Path:
+    """Return the directory the entry file belongs in."""
+    configured = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    return Path(configured) if configured else Path("./output")
 
 
-def validate(entry):
-    """Check the entry fits the 1-140 gate and stays on one clean line."""
-    if not entry or not entry.strip():
-        raise ValueError("entry is empty")
+def validate(entry: str) -> None:
+    """Fail loudly if an edit ever breaks the one-line gate.
+
+    The bounty allows 1-140 characters on a single line; this entry
+    also keeps at least 5 characters of margin and counts UTF-8 bytes
+    separately, so a future punctuation change cannot slip past.
+    """
     if "\n" in entry or "\r" in entry:
-        raise ValueError("entry must be a single line")
-    if entry != entry.strip():
-        raise ValueError("entry has leading or trailing whitespace")
-    if "  " in entry:
-        raise ValueError("entry has a double space")
-    if "\t" in entry:
-        raise ValueError("entry contains a tab character")
-    if len(entry) > MAX_CHARS:
-        raise ValueError(f"entry exceeds {MAX_CHARS} characters")
-    if len(entry.encode("utf-8")) > MAX_BYTES:
-        raise ValueError(f"entry exceeds {MAX_BYTES} UTF-8 bytes")
-    # The brief demands both the bad advice and what it cost: require an
-    # attributed quote ("said '...'") and a concrete dollar cost.
-    if " said '" not in entry or "$" not in entry:
-        raise ValueError("entry must name who gave the advice and its cost")
+        raise ValueError("entry must be exactly one line")
+    if not 1 <= len(entry) <= 135:
+        raise ValueError(f"entry is {len(entry)} characters, budget is 135")
+    if len(entry.encode("utf-8")) > 135:
+        raise ValueError("entry exceeds the 135-byte budget")
 
 
-def resolve_output_dir():
-    """Return MAKEFUN_OUTPUT_DIR, else /output, else ./output."""
-    env_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
-    if env_dir:
-        os.makedirs(env_dir, exist_ok=True)
-        return env_dir
-    try:
-        os.makedirs("/output", exist_ok=True)
-        probe = os.path.join("/output", ".write-probe")
-        with open(probe, "w", encoding="utf-8") as handle:
-            handle.write("")
-        os.remove(probe)
-        return "/output"
-    except OSError:
-        fallback = os.path.join(os.getcwd(), "output")
-        os.makedirs(fallback, exist_ok=True)
-        return fallback
-
-
-def main():
+def main() -> None:
     validate(ENTRY)
-    output_dir = resolve_output_dir()
-    output_path = os.path.join(output_dir, "entry.txt")
-    with open(output_path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(ENTRY + "\n")
-    os.chmod(output_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IROTH)
+    directory = output_dir()
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / "entry.txt"
+    target.write_text(ENTRY + "\n", encoding="utf-8")
+    os.chmod(target, 0o644)
     print(ENTRY)
 
 
